@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تحلیل RFM + ABC مشتریان</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+  --bg: #0D1B2A;
+  --surface: #132233;
+  --surface2: #1A2F45;
+  --border: #1F3550;
+  --primary: #00C4D4;
+  --primary-glow: rgba(0,196,212,0.15);
+  --text: #E8F4FF;
+  --text-sub: #7A9BB5;
+  --text-muted: #3D5A75;
+
+  /* RFM segment colors */
+  --champion: #00E5B0;
+  --loyal: #00C4D4;
+  --potential: #7B61FF;
+  --atrisk: #FF6B35;
+  --lost: #E53E3E;
+  --new: #F6C90E;
+
+  /* ABC */
+  --a: #00E5B0;
+  --b: #00C4D4;
+  --c: #FF6B35;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  direction: rtl;
+}
+
+/* HEADER */
+.header {
+  background: linear-gradient(135deg, #091624 0%, #0D2B45 60%, #0a3a50 100%);
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header-title span {
+  background: linear-gradient(90deg, var(--primary), #7B61FF);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header-logo {
+  background: rgba(0,196,212,0.1);
+  border: 1px solid rgba(0,196,212,0.25);
+  border-radius: 10px;
+  padding: 7px 18px;
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+.header-nav {
+  display: flex;
+  gap: 6px;
+}
+.nav-btn {
+  padding: 7px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 12px;
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-weight: 600;
+}
+.nav-btn:hover, .nav-btn.active {
+  background: var(--primary-glow);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* MAIN */
+.main {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* SECTION TITLE */
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.section-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-sub);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.section-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.section-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--primary-glow);
+  color: var(--primary);
+  border: 1px solid rgba(0,196,212,0.2);
+}
+
+/* SUMMARY ROW */
+.summary-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
+}
+
+.seg-card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 18px 16px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.seg-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--seg-color, var(--primary));
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.seg-card:hover::after { opacity: 0.05; }
+.seg-card.active-seg {
+  border-color: var(--seg-color, var(--primary));
+  box-shadow: 0 0 0 1px var(--seg-color, var(--primary)), 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.seg-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.seg-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--seg-color);
+  box-shadow: 0 0 8px var(--seg-color);
+}
+.seg-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--seg-color);
+}
+.seg-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.seg-name-en {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 400;
+  direction: ltr;
+  text-align: right;
+}
+.seg-count {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--seg-color);
+  line-height: 1;
+}
+.seg-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* MIDDLE GRID */
+.middle-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 20px;
+}
+
+/* MATRIX */
+.matrix-card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 22px;
+  border: 1px solid var(--border);
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-title-icon {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  background: var(--primary-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.rfm-matrix {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  position: relative;
+}
+.axis-label-y {
+  position: absolute;
+  right: -22px;
+  top: 50%;
+  transform: translateY(-50%) rotate(90deg);
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.axis-label-x {
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+.matrix-cell {
+  border-radius: 10px;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.15s;
+  border: 1px solid transparent;
+}
+.matrix-cell:hover { transform: scale(1.04); }
+.matrix-cell .cell-val {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+.matrix-cell .cell-label {
+  font-size: 9px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.3;
+  opacity: 0.8;
+}
+
+/* ABC DONUT */
+.abc-card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  flex: 1;
+  margin-top: 10px;
+}
+.donut-svg { width: 130px; height: 130px; }
+.donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.donut-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.donut-legend-dot {
+  width: 12px; height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.donut-legend-info { display: flex; flex-direction: column; gap: 1px; }
+.donut-legend-name { font-size: 13px; font-weight: 700; }
+.donut-legend-sub { font-size: 10px; color: var(--text-muted); }
+.donut-legend-pct { font-size: 14px; font-weight: 800; margin-right: auto; }
+
+/* ABC CRITERIA */
+.abc-criteria {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 22px;
+  border: 1px solid var(--border);
+}
+.criteria-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+.criteria-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+}
+.criteria-badge {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.criteria-info { flex: 1; }
+.criteria-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+.criteria-desc { font-size: 11px; color: var(--text-sub); line-height: 1.5; }
+.criteria-bar-wrap {
+  width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.criteria-bar-bg {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.criteria-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+.criteria-pct { font-size: 12px; font-weight: 700; }
+
+/* TABLE */
+.table-card {
+  background: var(--surface);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.table-header-row {
+  padding: 18px 22px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.search-input {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  color: var(--text);
+  outline: none;
+  width: 180px;
+}
+.search-input::placeholder { color: var(--text-muted); }
+.search-input:focus { border-color: var(--primary); }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+thead th {
+  padding: 10px 14px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+thead th:hover { color: var(--primary); }
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+tbody tr:hover { background: rgba(0,196,212,0.04); }
+tbody tr:last-child { border-bottom: none; }
+tbody td {
+  padding: 11px 14px;
+  color: var(--text);
+  direction: ltr;
+  text-align: right;
+}
+tbody td:first-child { font-weight: 600; color: var(--primary); direction: rtl; }
+
+.rfm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.abc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+/* SCORE BARS */
+.score-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  direction: ltr;
+}
+.score-dots {
+  display: flex;
+  gap: 3px;
+}
+.score-dot {
+  width: 8px; height: 8px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.score-dot.filled { background: var(--primary); }
+.score-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-sub);
+  min-width: 14px;
+}
+
+/* SQL PANEL */
+.sql-panel {
+  background: #091220;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.sql-panel-header {
+  background: var(--surface2);
+  padding: 12px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.sql-panel-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-sub);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sql-toggle {
+  background: var(--primary-glow);
+  border: 1px solid rgba(0,196,212,0.2);
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  color: var(--primary);
+  cursor: pointer;
+}
+.sql-code {
+  padding: 18px 22px;
+  font-size: 12px;
+  direction: ltr;
+  text-align: left;
+  line-height: 1.8;
+  color: #A8C4D8;
+  font-family: 'Courier New', monospace;
+  overflow-x: auto;
+  display: none;
+}
+.sql-code.visible { display: block; }
+.sql-kw { color: #7B61FF; font-weight: 700; }
+.sql-fn { color: var(--primary); }
+.sql-str { color: var(--champion); }
+.sql-comment { color: var(--text-muted); font-style: italic; }
+.sql-num { color: var(--new); }
+
+@media (max-width: 1100px) {
+  .summary-row { grid-template-columns: repeat(3, 1fr); }
+  .middle-grid { grid-template-columns: 1fr 1fr; }
+  .abc-criteria { grid-column: span 2; }
+}
+@media (max-width: 700px) {
+  .main { padding: 14px; }
+  .summary-row { grid-template-columns: repeat(2, 1fr); }
+  .middle-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="header-logo">🔵 پخش</div>
+    <div class="header-nav">
+      <button class="nav-btn" onclick="window.location='dashboard.html'">داشبورد مشتری</button>
+      <button class="nav-btn active">تحلیل RFM + ABC</button>
+    </div>
+  </div>
+  <div class="header-title">تحلیل <span>RFM + ABC</span> مشتریان</div>
+</header>
+
+<div class="main">
+
+  <!-- SEGMENT SUMMARY -->
+  <div>
+    <div class="section-header">
+      <span class="section-label">بخش‌بندی RFM</span>
+      <div class="section-line"></div>
+      <span class="section-badge">۱,۲۴۰ مشتری</span>
+    </div>
+    <div class="summary-row">
+      <div class="seg-card active-seg" style="--seg-color:var(--champion)" onclick="filterSeg('champion',this)">
+        <div class="seg-top"><div class="seg-dot" style="background:var(--champion);box-shadow:0 0 8px var(--champion)"></div><span class="seg-pct">18%</span></div>
+        <div class="seg-name">قهرمانان</div>
+        <div class="seg-name-en">Champions</div>
+        <div class="seg-count">223</div>
+        <div class="seg-sub">RFM: 5-5-5</div>
+      </div>
+      <div class="seg-card" style="--seg-color:var(--loyal)" onclick="filterSeg('loyal',this)">
+        <div class="seg-top"><div class="seg-dot" style="background:var(--loyal);box-shadow:0 0 8px var(--loyal)"></div><span class="seg-pct">22%</span></div>
+        <div class="seg-name">وفاداران</div>
+        <div class="seg-name-en">Loyal</div>
+        <div class="seg-count">273</div>
+        <div class="seg-sub">RFM: 4-4+</div>
+      </div>
+      <div class="seg-card" style="--seg-color:var(--potential)" onclick="filterSeg('potential',this)">
+        <div class="seg-top"><div class="seg-dot" style="background:var(--potential);box-shadow:0 0 8px var(--potential)"></div><span class="seg-pct">19%</span></div>
+        <div class="seg-name">بالقوه</div>
+        <div class="seg-name-en">Potential Loyalist</div>
+        <div class="seg-count">236</div>
+        <div class="seg-sub">RFM: 3-4+</div>
+      </div>
+      <div class="seg-card" style="--seg-color:var(--new)" onclick="filterSeg('new',this)">
+        <div class="seg-top"><div class="seg-dot" style="background:var(--new);box-shadow:0 0 8px var(--new)"></div><span class="seg-pct">12%</span></div>
+        <div class="seg-name">مشتری جدید</div>
+        <div class="seg-name-en">New Customer</div>
+        <div class="seg-count">149</div>
+        <div class="seg-sub">RFM: 5-1-1</div>
+      </div>
+      <div class="seg-card" style="--seg-color:var(--atrisk)" onclick="filterSeg('atrisk',this)">
+        <div class="seg-top"><div class="seg-dot" style="background:var(--atrisk);box-shadow:0 0 8px var(--atrisk)"></div><span class="seg-pct">16%</span></div>
+        <div class="seg-name">در خطر</div>
+        <div class="seg-name-en">At Risk</div>
+        <div class="seg-count">198</div>
+        <div class="seg-sub">RFM: 2-2+</div>
+      </div>
+      <div class="seg-card" style="--seg-color:var(--lost)" onclick="filterSeg('lost',this)">
+        <div class="seg-top"><div class="seg-dot" style="background:var(--lost);box-shadow:0 0 8px var(--lost)"></div><span class="seg-pct">13%</span></div>
+        <div class="seg-name">از دست رفته</div>
+        <div class="seg-name-en">Lost</div>
+        <div class="seg-count">161</div>
+        <div class="seg-sub">RFM: 1-1-1</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MIDDLE GRID -->
+  <div class="middle-grid">
+
+    <!-- RFM MATRIX -->
+    <div class="matrix-card">
+      <div class="card-title">
+        <div class="card-title-icon">📊</div>
+        ماتریس Recency × Frequency
+      </div>
+      <div style="position:relative;padding-left:0">
+        <div class="rfm-matrix" id="rfmMatrix">
+          <!-- Row: High Recency -->
+          <div class="matrix-cell" style="background:rgba(0,229,176,0.15);border-color:rgba(0,229,176,0.3);color:var(--champion)" data-seg="champion">
+            <span class="cell-val">223</span>
+            <span class="cell-label">قهرمانان</span>
+          </div>
+          <div class="matrix-cell" style="background:rgba(0,196,212,0.12);border-color:rgba(0,196,212,0.25);color:var(--loyal)" data-seg="loyal">
+            <span class="cell-val">142</span>
+            <span class="cell-label">وفادار جدید</span>
+          </div>
+          <div class="matrix-cell" style="background:rgba(246,201,14,0.1);border-color:rgba(246,201,14,0.2);color:var(--new)" data-seg="new">
+            <span class="cell-val">149</span>
+            <span class="cell-label">مشتری جدید</span>
+          </div>
+          <!-- Row: Mid Recency -->
+          <div class="matrix-cell" style="background:rgba(0,196,212,0.1);border-color:rgba(0,196,212,0.2);color:var(--loyal)" data-seg="loyal">
+            <span class="cell-val">131</span>
+            <span class="cell-label">وفاداران</span>
+          </div>
+          <div class="matrix-cell" style="background:rgba(123,97,255,0.12);border-color:rgba(123,97,255,0.25);color:var(--potential)" data-seg="potential">
+            <span class="cell-val">236</span>
+            <span class="cell-label">بالقوه</span>
+          </div>
+          <div class="matrix-cell" style="background:rgba(255,107,53,0.08);border-color:rgba(255,107,53,0.15);color:var(--atrisk)" data-seg="atrisk">
+            <span class="cell-val">89</span>
+            <span class="cell-label">نیاز توجه</span>
+          </div>
+          <!-- Row: Low Recency -->
+          <div class="matrix-cell" style="background:rgba(255,107,53,0.12);border-color:rgba(255,107,53,0.25);color:var(--atrisk)" data-seg="atrisk">
+            <span class="cell-val">109</span>
+            <span class="cell-label">در خطر</span>
+          </div>
+          <div class="matrix-cell" style="background:rgba(229,62,62,0.1);border-color:rgba(229,62,62,0.2);color:var(--lost)" data-seg="lost">
+            <span class="cell-val">98</span>
+            <span class="cell-label">در خطر جدی</span>
+          </div>
+          <div class="matrix-cell" style="background:rgba(229,62,62,0.15);border-color:rgba(229,62,62,0.3);color:var(--lost)" data-seg="lost">
+            <span class="cell-val">63</span>
+            <span class="cell-label">از دست رفته</span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">
+          <div style="text-align:center;font-size:10px;color:var(--text-muted)">تکرار بالا</div>
+          <div style="text-align:center;font-size:10px;color:var(--text-muted)">تکرار متوسط</div>
+          <div style="text-align:center;font-size:10px;color:var(--text-muted)">تکرار پایین</div>
+        </div>
+        <div style="font-size:10px;color:var(--text-muted);text-align:center;margin-top:6px">← دفعات خرید (Frequency)</div>
+      </div>
+    </div>
+
+    <!-- ABC DONUT -->
+    <div class="abc-card">
+      <div class="card-title">
+        <div class="card-title-icon">🎯</div>
+        تحلیل ABC (حجم فروش)
+      </div>
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="48" fill="none" stroke="#1A2F45" stroke-width="18"/>
+          <!-- A: 70% = 301.6 of 432 circumference -->
+          <circle cx="60" cy="60" r="48" fill="none" stroke="var(--a)" stroke-width="18"
+            stroke-dasharray="211 221" stroke-dashoffset="108" stroke-linecap="butt"/>
+          <!-- B: 20% = 86 -->
+          <circle cx="60" cy="60" r="48" fill="none" stroke="var(--b)" stroke-width="18"
+            stroke-dasharray="60 372" stroke-dashoffset="-103" stroke-linecap="butt"/>
+          <!-- C: 10% = 30 -->
+          <circle cx="60" cy="60" r="48" fill="none" stroke="var(--c)" stroke-width="18"
+            stroke-dasharray="30 402" stroke-dashoffset="-163" stroke-linecap="butt"/>
+          <text x="60" y="55" text-anchor="middle" fill="var(--text)" font-size="18" font-weight="800" font-family="Vazirmatn,Tahoma,sans-serif">ABC</text>
+          <text x="60" y="70" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="Vazirmatn,Tahoma,sans-serif">۱,۲۴۰ مشتری</text>
+        </svg>
+        <div class="donut-legend">
+          <div class="donut-legend-item">
+            <div class="donut-legend-dot" style="background:var(--a)"></div>
+            <div class="donut-legend-info">
+              <span class="donut-legend-name" style="color:var(--a)">گروه A</span>
+              <span class="donut-legend-sub">۲۴۸ مشتری کلیدی</span>
+            </div>
+            <span class="donut-legend-pct" style="color:var(--a)">70%</span>
+          </div>
+          <div class="donut-legend-item">
+            <div class="donut-legend-dot" style="background:var(--b)"></div>
+            <div class="donut-legend-info">
+              <span class="donut-legend-name" style="color:var(--b)">گروه B</span>
+              <span class="donut-legend-sub">۳۷۲ مشتری متوسط</span>
+            </div>
+            <span class="donut-legend-pct" style="color:var(--b)">20%</span>
+          </div>
+          <div class="donut-legend-item">
+            <div class="donut-legend-dot" style="background:var(--c)"></div>
+            <div class="donut-legend-info">
+              <span class="donut-legend-name" style="color:var(--c)">گروه C</span>
+              <span class="donut-legend-sub">۶۲۰ مشتری کم‌ارزش</span>
+            </div>
+            <span class="donut-legend-pct" style="color:var(--c)">10%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABC CRITERIA -->
+    <div class="abc-criteria">
+      <div class="card-title">
+        <div class="card-title-icon">⚙️</div>
+        معیارهای طبقه‌بندی ABC
+      </div>
+      <div class="criteria-list">
+        <div class="criteria-item">
+          <div class="criteria-badge" style="background:rgba(0,229,176,0.15);color:var(--a)">A</div>
+          <div class="criteria-info">
+            <div class="criteria-title" style="color:var(--a)">مشتریان کلیدی</div>
+            <div class="criteria-desc">بالای ۷۰٪ از کل فروش · خرید سالانه &gt; ۵۰۰,۰۰۰</div>
+          </div>
+          <div class="criteria-bar-wrap">
+            <div class="criteria-bar-bg"><div class="criteria-bar-fill" style="width:70%;background:var(--a)"></div></div>
+            <span class="criteria-pct" style="color:var(--a)">70%</span>
+          </div>
+        </div>
+        <div class="criteria-item">
+          <div class="criteria-badge" style="background:rgba(0,196,212,0.12);color:var(--b)">B</div>
+          <div class="criteria-info">
+            <div class="criteria-title" style="color:var(--b)">مشتریان متوسط</div>
+            <div class="criteria-desc">۲۰٪ از فروش · خرید ۱۵۰,۰۰۰ تا ۵۰۰,۰۰۰</div>
+          </div>
+          <div class="criteria-bar-wrap">
+            <div class="criteria-bar-bg"><div class="criteria-bar-fill" style="width:20%;background:var(--b)"></div></div>
+            <span class="criteria-pct" style="color:var(--b)">20%</span>
+          </div>
+        </div>
+        <div class="criteria-item">
+          <div class="criteria-badge" style="background:rgba(255,107,53,0.1);color:var(--c)">C</div>
+          <div class="criteria-info">
+            <div class="criteria-title" style="color:var(--c)">مشتریان کم‌ارزش</div>
+            <div class="criteria-desc">۱۰٪ از فروش · خرید زیر ۱۵۰,۰۰۰</div>
+          </div>
+          <div class="criteria-bar-wrap">
+            <div class="criteria-bar-bg"><div class="criteria-bar-fill" style="width:10%;background:var(--c)"></div></div>
+            <span class="criteria-pct" style="color:var(--c)">10%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-card">
+    <div class="table-header-row">
+      <div class="card-title" style="margin-bottom:0">
+        <div class="card-title-icon">📋</div>
+        جدول تفصیلی مشتریان
+      </div>
+      <input class="search-input" placeholder="🔍 جستجو در نام مشتری..." oninput="filterTable(this.value)" />
+    </div>
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th>نام مشتری</th>
+          <th>R امتیاز</th>
+          <th>F امتیاز</th>
+          <th>M امتیاز</th>
+          <th>RFM امتیاز کل</th>
+          <th>بخش RFM</th>
+          <th>جمع خرید (ریال)</th>
+          <th>آخرین خرید</th>
+          <th>دفعات خرید</th>
+          <th>گروه ABC</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SQL PANEL -->
+  <div class="sql-panel">
+    <div class="sql-panel-header">
+      <div class="sql-panel-title">
+        <span style="color:var(--primary)">⌨</span>
+        کوئری SQL محاسبه RFM + ABC
+      </div>
+      <button class="sql-toggle" onclick="toggleSQL()">نمایش / پنهان کد</button>
+    </div>
+    <div class="sql-code" id="sqlCode">
+<span class="sql-comment">-- ============================================</span>
+<span class="sql-comment">-- محاسبه RFM + ABC از جداول Sales و Acc_Account</span>
+<span class="sql-comment">-- ============================================</span>
+
+<span class="sql-kw">WITH</span> RFM_Base <span class="sql-kw">AS</span> (
+  <span class="sql-kw">SELECT</span>
+    CustomerID,
+    CustomerName,
+    <span class="sql-fn">DATEDIFF</span>(<span class="sql-fn">DAY</span>, <span class="sql-fn">MAX</span>(SaleDate), <span class="sql-fn">GETDATE</span>())   <span class="sql-kw">AS</span> Recency,
+    <span class="sql-fn">COUNT</span>(<span class="sql-kw">DISTINCT</span> InvoiceID)                       <span class="sql-kw">AS</span> Frequency,
+    <span class="sql-fn">SUM</span>(SaleAmount)                                  <span class="sql-kw">AS</span> Monetary
+  <span class="sql-kw">FROM</span> Sales
+  <span class="sql-kw">WHERE</span> SaleDate <span class="sql-kw">BETWEEN</span> <span class="sql-str">'1401-01-01'</span> <span class="sql-kw">AND</span> <span class="sql-fn">GETDATE</span>()
+  <span class="sql-kw">GROUP BY</span> CustomerID, CustomerName
+),
+
+RFM_Scores <span class="sql-kw">AS</span> (
+  <span class="sql-kw">SELECT</span> *,
+    <span class="sql-fn">NTILE</span>(<span class="sql-num">5</span>) <span class="sql-kw">OVER</span> (<span class="sql-kw">ORDER BY</span> Recency   <span class="sql-kw">DESC</span>) <span class="sql-kw">AS</span> R_Score,
+    <span class="sql-fn">NTILE</span>(<span class="sql-num">5</span>) <span class="sql-kw">OVER</span> (<span class="sql-kw">ORDER BY</span> Frequency <span class="sql-kw">ASC</span> ) <span class="sql-kw">AS</span> F_Score,
+    <span class="sql-fn">NTILE</span>(<span class="sql-num">5</span>) <span class="sql-kw">OVER</span> (<span class="sql-kw">ORDER BY</span> Monetary  <span class="sql-kw">ASC</span> ) <span class="sql-kw">AS</span> M_Score
+  <span class="sql-kw">FROM</span> RFM_Base
+),
+
+RFM_Segment <span class="sql-kw">AS</span> (
+  <span class="sql-kw">SELECT</span> *,
+    (R_Score + F_Score + M_Score) <span class="sql-kw">AS</span> RFM_Total,
+    <span class="sql-kw">CASE</span>
+      <span class="sql-kw">WHEN</span> R_Score = <span class="sql-num">5</span> <span class="sql-kw">AND</span> F_Score = <span class="sql-num">5</span> <span class="sql-kw">AND</span> M_Score = <span class="sql-num">5</span> <span class="sql-kw">THEN</span> <span class="sql-str">'Champion'</span>
+      <span class="sql-kw">WHEN</span> R_Score >= <span class="sql-num">4</span> <span class="sql-kw">AND</span> F_Score >= <span class="sql-num">4</span>               <span class="sql-kw">THEN</span> <span class="sql-str">'Loyal'</span>
+      <span class="sql-kw">WHEN</span> R_Score >= <span class="sql-num">3</span> <span class="sql-kw">AND</span> F_Score >= <span class="sql-num">3</span>               <span class="sql-kw">THEN</span> <span class="sql-str">'Potential'</span>
+      <span class="sql-kw">WHEN</span> R_Score = <span class="sql-num">5</span> <span class="sql-kw">AND</span> F_Score <= <span class="sql-num">2</span>               <span class="sql-kw">THEN</span> <span class="sql-str">'New Customer'</span>
+      <span class="sql-kw">WHEN</span> R_Score <= <span class="sql-num">2</span> <span class="sql-kw">AND</span> F_Score >= <span class="sql-num">3</span>               <span class="sql-kw">THEN</span> <span class="sql-str">'At Risk'</span>
+      <span class="sql-kw">ELSE</span>                                                       <span class="sql-str">'Lost'</span>
+    <span class="sql-kw">END AS</span> RFM_Segment
+  <span class="sql-kw">FROM</span> RFM_Scores
+),
+
+ABC_Class <span class="sql-kw">AS</span> (
+  <span class="sql-kw">SELECT</span> *,
+    <span class="sql-fn">SUM</span>(Monetary) <span class="sql-kw">OVER</span> ()                          <span class="sql-kw">AS</span> Total_Sales,
+    <span class="sql-fn">SUM</span>(Monetary) <span class="sql-kw">OVER</span> (<span class="sql-kw">ORDER BY</span> Monetary <span class="sql-kw">DESC</span>
+      <span class="sql-kw">ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</span>) <span class="sql-kw">AS</span> Cumulative,
+    <span class="sql-kw">CASE</span>
+      <span class="sql-kw">WHEN</span> Monetary >= <span class="sql-num">500000</span> <span class="sql-kw">THEN</span> <span class="sql-str">'A'</span>
+      <span class="sql-kw">WHEN</span> Monetary >= <span class="sql-num">150000</span> <span class="sql-kw">THEN</span> <span class="sql-str">'B'</span>
+      <span class="sql-kw">ELSE</span>                          <span class="sql-str">'C'</span>
+    <span class="sql-kw">END AS</span> ABC_Class
+  <span class="sql-kw">FROM</span> RFM_Segment
+)
+
+<span class="sql-kw">SELECT</span>
+  CustomerID,
+  CustomerName,
+  Recency,
+  Frequency,
+  Monetary,
+  R_Score, F_Score, M_Score,
+  RFM_Total,
+  RFM_Segment,
+  ABC_Class,
+  <span class="sql-fn">ROUND</span>(Cumulative * <span class="sql-num">100.0</span> / Total_Sales, <span class="sql-num">2</span>) <span class="sql-kw">AS</span> Cumulative_Pct
+<span class="sql-kw">FROM</span> ABC_Class
+<span class="sql-kw">ORDER BY</span> Monetary <span class="sql-kw">DESC</span>;
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SEGMENTS = {
+  champion: { label: 'قهرمان', color: '#00E5B0' },
+  loyal:    { label: 'وفادار', color: '#00C4D4' },
+  potential:{ label: 'بالقوه', color: '#7B61FF' },
+  new:      { label: 'جدید',   color: '#F6C90E' },
+  atrisk:   { label: 'در خطر', color: '#FF6B35' },
+  lost:     { label: 'از دست رفته', color: '#E53E3E' },
+};
+
+const sampleData = [
+  { name: 'شرکت دیجی کالا',  r:5, f:5, m:5, seg:'champion', monetary:477785, lastDate:'1405/03/21', freq:135, abc:'A' },
+  { name: 'ابراهیم مشی',     r:5, f:4, m:4, seg:'loyal',    monetary:394240, lastDate:'1404/12/10', freq:98,  abc:'A' },
+  { name: 'پارس توزیع',      r:4, f:5, m:4, seg:'loyal',    monetary:320110, lastDate:'1405/01/15', freq:112, abc:'A' },
+  { name: 'آرمان تجارت',     r:3, f:4, m:3, seg:'potential', monetary:189500, lastDate:'1404/10/08', freq:67,  abc:'B' },
+  { name: 'گلستان پخش',      r:3, f:3, m:4, seg:'potential', monetary:175000, lastDate:'1404/09/22', freq:54,  abc:'B' },
+  { name: 'تهران سپلای',     r:5, f:1, m:2, seg:'new',      monetary:48173,  lastDate:'1405/03/20', freq:3,   abc:'C' },
+  { name: 'رضایی و شرکا',    r:2, f:4, m:3, seg:'atrisk',   monetary:145000, lastDate:'1404/06/10', freq:88,  abc:'B' },
+  { name: 'ستاره شمال',      r:2, f:2, m:2, seg:'atrisk',   monetary:89000,  lastDate:'1404/05/01', freq:32,  abc:'C' },
+  { name: 'کوثر بازرگان',    r:1, f:1, m:1, seg:'lost',     monetary:22000,  lastDate:'1403/08/14', freq:8,   abc:'C' },
+  { name: 'مهر اندیش',       r:4, f:3, m:5, seg:'loyal',    monetary:410000, lastDate:'1405/02/28', freq:74,  abc:'A' },
+];
+
+let activeFilter = null;
+
+function scoreDots(val) {
+  let html = '<div class="score-bar-wrap"><div class="score-dots">';
+  for(let i=1;i<=5;i++) html += `<div class="score-dot ${i<=val?'filled':''}"></div>`;
+  html += `</div><span class="score-num">${val}</span></div>`;
+  return html;
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = data.map(r => {
+    const seg = SEGMENTS[r.seg];
+    const abcColor = r.abc === 'A' ? '#00E5B0' : r.abc === 'B' ? '#00C4D4' : '#FF6B35';
+    const abcBg = r.abc === 'A' ? 'rgba(0,229,176,0.12)' : r.abc === 'B' ? 'rgba(0,196,212,0.12)' : 'rgba(255,107,53,0.12)';
+    return `<tr>
+      <td style="direction:rtl">${r.name}</td>
+      <td>${scoreDots(r.r)}</td>
+      <td>${scoreDots(r.f)}</td>
+      <td>${scoreDots(r.m)}</td>
+      <td style="font-weight:800;color:var(--primary)">${r.r+r.f+r.m}</td>
+      <td><span class="rfm-badge" style="background:${seg.color}22;color:${seg.color};border:1px solid ${seg.color}44">
+        <span style="width:6px;height:6px;border-radius:50%;background:${seg.color};display:inline-block"></span>
+        ${seg.label}
+      </span></td>
+      <td style="font-weight:700">${r.monetary.toLocaleString()}</td>
+      <td>${r.lastDate}</td>
+      <td>${r.freq}</td>
+      <td><span class="abc-badge" style="background:${abcBg};color:${abcColor}">${r.abc}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function filterSeg(seg, el) {
+  document.querySelectorAll('.seg-card').forEach(c => c.classList.remove('active-seg'));
+  if(activeFilter === seg) {
+    activeFilter = null;
+    renderTable(sampleData);
+  } else {
+    activeFilter = seg;
+    el.classList.add('active-seg');
+    renderTable(sampleData.filter(r => r.seg === seg));
+  }
+}
+
+function filterTable(val) {
+  const filtered = sampleData.filter(r =>
+    r.name.includes(val) && (!activeFilter || r.seg === activeFilter)
+  );
+  renderTable(filtered);
+}
+
+function toggleSQL() {
+  const el = document.getElementById('sqlCode');
+  el.classList.toggle('visible');
+}
+
+// Init
+renderTable(sampleData);
+</script>
+</body>
+</html>
